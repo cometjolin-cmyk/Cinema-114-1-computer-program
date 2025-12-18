@@ -33,9 +33,8 @@ def main():
 Movie_time_list =  [
     {   "id" : 0,
         "movie": "Horror Night",
-        "time": "19:00",
-        "price": 250,
-        "age": 18,            # <-- 舊有年齡欄位 (建議保留，但實際流程應以 rating 為主)
+        "time": "19:00-20:30",
+        "price": 250,           # <-- 舊有年齡欄位 (建議保留，但實際流程應以 rating 為主)
         "rating": "R",        # <-- 新增：限制級 (18 歲以上)
         "seating_type": "assigned" ,# <-- 新增：對號入座
         "seats": {
@@ -46,9 +45,8 @@ Movie_time_list =  [
     {
         "id": 1,
         "movie": "Love in Taipei",
-        "time": "21:00",
+        "time": "21:00-23:00",
         "price": 220,
-        "age": 18,
         "rating": "PG-12",     # <-- 新增：輔導十二級 (12 歲以上)
         "seating_type": "free",     # <-- 新增：自由座
         "seat capacity": 2,
@@ -124,12 +122,7 @@ def choose_seats(movie):
     # 3. 年齡判斷
     today = datetime.date.today()
     
-    try:
-        user_birth = int(input("請輸入出生年份，以確保可以購買此場電影：").strip())
-    except ValueError:
-        print("❌ 輸入出生年份格式錯誤。")
-        return
-    
+    user_birth = get_int_input("請輸入出生年份，以確保可以購買此場電影：")
     age = today.year - user_birth
 
     if age < RATING_MAP[movie["rating"]]: #由檢查年齡更改為提取分級年齡去比較
@@ -137,7 +130,7 @@ def choose_seats(movie):
         return
     else:
         print(f"您目前{age}歲可以購買此場電影")
-        confirm = input("是否確認購票？(請輸入 'y' 確認)：").strip().lower() 
+        confirm = input("是否確認購票？(請輸入 'y' 確認, 輸入y以外的值皆視為取消購票)：").strip().lower() 
         # .lower() 確保使用者輸入 Y 或 y 都能被接受
         if confirm == 'y':
         # 執行折扣選擇和購票流程 ＃為了讓使用者能輸入編號故在字典內增加tuple
@@ -250,8 +243,168 @@ def all_change():
                  # 這裡可以根據總座位數減去剩餘座位數來計算已售出張數，但為了最小修改，我們直接顯示剩餘張數
                 print(f"  剩餘票數: {seats_remaining} 張 ")
             
+def get_int_input(prompt):
+    while True:
+        try:
+            return int(input(prompt).strip())
+        except ValueError:
+            print("❌ 請輸入有效的數字。")
+
+
+def supper_user():
+    while True:
+        print("\n====== 店家更改系統（簡化版） ======")
+        print("1. 新電影上架設定")
+        print("2. 更改上映中電影資訊")
+        print("3. 上映中電影下架")
+        print("4. 離開店家更改系統回到售票系統")
+        choice = input("請選擇：").strip() #.strip()轉去掉字串 兩端 的空白，不會去掉中間的空格
+        if choice == "1":
+            print("\n--- 新電影上架設定 ---")
+            
+            # 電影名稱防呆 (不能為空)
+            while True:
+                name = input("請輸入電影名稱：").strip()
+                if name: break
+                print("❌ 電影名稱不能為空！")
+
+            # 時段輸入 (簡單防呆)
+            time_start_hour = get_int_input("請輸入電影開始時刻(24小時制)")
+            time_start_min = get_int_input("請輸入電影開始時刻(00-60)")
+            time_over_hour = get_int_input("請輸入電影結束時刻(24小時制)")
+            time_over_min = get_int_input("請輸入電影結束時刻(00-60)")
+
+            time = f"{time_start_hour}:{time_start_min} ~ {time_over_hour}:{time_over_min}"
+
+            # 票價防呆
+            price = get_int_input("請輸入票價：")
+
+            # 分級防呆
+            while True:
+                rating = input("請輸入分級 (G/P/PG-12/PG-15/R)：").strip().upper()
+                if rating in RATING_MAP:
+                    break
+                print(f"❌ 錯誤的分級，請重新輸入。")
+
+    # 接下來就可以繼續處理座位邏輯了...
+            # 這裡最關鍵：決定座位模式
+            seat_mode = input("請選擇入座方式 (1. 對號座 2. 自由座)：")
+            
+            new_movie = {
+                "id": len(Movie_time_list), # 自動產生編號
+                "movie": name,
+                "time": time,
+                "price": price,
+                "rating": rating,
+                "age": RATING_MAP.get(rating, 0) # 自動根據分級對應年齡
+            }
+
+            if seat_mode == "1":
+                new_movie["seating_type"] = "assigned"
+                # 思考點：如何讓店家決定要有多少座位？
+                count = int(input("請輸入座位總數："))
+                seats = {}
+                for i in range(1, count + 1):
+                    seats[f"A{i}"] = True
+                new_movie["seats"] = seats
+                
+            else:
+                new_movie["seating_type"] = "free"
+                new_movie["seat capacity"] = int(input("請輸入自由座總容量："))
+
+            # 最後一步：新增到全域串列
+            Movie_time_list.append(new_movie)
+            print(f"✅ 電影《{name}》已成功上架！")
+
+            print("現有電影場次公告：") #列印出變更後的所有電影
+            for movie in Movie_time_list : #設變數movie為卡片（Movie_time_list裡，有幾個就執行幾次迴圈）
+                print(f"編號: {movie['id']}, 電影: {movie['movie']}, 時間: {movie['time']}, 價格: {movie['price']}, 限制級: {movie['rating']}, 入座方式: {movie['seating_type']}")
+        
+        elif choice == "2":
+            print("\n---更改上映中電影資訊---\n")
+            target_id = get_int_input("請輸入要更改的電影編號(ID)：")
+            for m in Movie_time_list:
+                if m['id'] == target_id: #找到更改電影
+                    print("\n======選擇更改項目 ======")
+                    print("1. 電影放映時段")
+                    print("2. 票價")
+                    print("3. 分級（年齡限制）")
+                    print("4. 座位模式")
+                    choices = get_int_input("請選擇更改項目")  
+                    if choices == 1:
+                        # 時段輸入 (簡單防呆)
+                        time_start_hour = get_int_input("請輸入電影開始時刻(24小時制)")
+                        time_start_min = get_int_input("請輸入電影開始時刻(00-60)")
+                        time_over_hour = get_int_input("請輸入電影結束時刻(24小時制)")
+                        time_over_min = get_int_input("請輸入電影結束時刻(00-60)")
+
+                        time = {f"{time_start_hour}:{time_start_min} ~ {time_over_hour}:{time_over_min}"}
+                        m['time'] = time #對指定更改電影的時間做變更
+                    
+                    elif choices == 2:
+                        # 票價防呆
+                        price = get_int_input("請輸入票價：")
+                        m['price'] = price
+                    elif choices == 3:
+                        # 分級防呆
+                        while True:
+                            rating = input("請輸入分級 (G/P/PG-12/PG-15/R)：").strip().upper()
+                            if rating in RATING_MAP:
+                                m["rating"] = rating
+                                break
+                            print(f"❌ 錯誤的分級，請重新輸入。")
+                    if choices == 4:
+                        # 這裡最關鍵：決定座位模式
+                        seat_mode = input("請選擇入座方式 (1. 對號座 2. 自由座)：")
     
-    
+                        if seat_mode == "1":
+                            m["seating_type"] = "assigned"
+                            #讓店家決定要有多少座位
+                            count = int(input("請輸入座位總數："))
+                            seats = {}
+                            for i in range(1, count + 1):
+                                seats[f"A{i}"] = True
+                            m["seats"] = seats
+                            
+                        else:
+                            m["seating_type"] = "free"
+                            m["seat capacity"] = int(input("請輸入自由座總容量："))
+
+                   
+                    print(f"電影《{m['movie']}》已成功更改！")
+
+                    print("現有電影場次公告：") #列印出變更後的所有電影
+                    for movie in Movie_time_list : #設變數movie為卡片（Movie_time_list裡，有幾個就執行幾次迴圈）
+                        print(f"編號: {movie['id']}, 電影: {movie['movie']}, 時間: {movie['time']}, 價格: {movie['price']}, 限制級: {movie['rating']}, 入座方式: {movie['seating_type']}")
+                else:
+                    print("無此電影編號")
+        
+                    
+                    
+
+        elif choice == "3":
+            print("\n---下架電影---\n")
+            target_id = get_int_input("請輸入要更改的電影編號(ID)：")
+            for m in Movie_time_list:
+                if m['id'] == target_id: #找到更改電影
+                    # 1. 執行刪除 (改用 remove 直接刪除該字典物件) #pop remove差別
+                    Movie_time_list.remove(m)
+                    print(f"✅ 電影《{m['movie']}》已成功下架！")
+                    
+                    # 2. 關鍵動作：重新排序所有電影的 ID
+                    for index, movie in enumerate(Movie_time_list):
+                        movie['id'] = index  # 重新賦予跟位置一樣的 ID
+                                    
+
+                    print("更改後電影場次公告：") #列印出變更後的所有電影
+                    for movie in Movie_time_list : #設變數movie為卡片（Movie_time_list裡，有幾個就執行幾次迴圈）
+                        print(f"編號: {movie['id']}, 電影: {movie['movie']}, 時間: {movie['time']}, 價格: {movie['price']}, 限制級: {movie['rating']}, 入座方式: {movie['seating_type']}")
+                else:
+                    print("無此電影編號")
+        
+        elif choice == "4":
+            print("回到售票系統！")
+            break
 
 #設主要程式函式
 movies = Movie_time_list #變為全區變數
@@ -260,16 +413,16 @@ def main():
     while True:
         print("\n====== 電影院售票系統（簡化版） ======")
         print("1. 列出場次並購票")
-        print("2. 顯示簡單報表（今日）")
-        print("3. 退出")
+        print("2. 顯示簡單報表(今日)")
+        print("3. 店家更改系統 ")
+        print("4. 退出")
         choice = input("請選擇：").strip() #.strip()轉去掉字串 兩端 的空白，不會去掉中間的空格
         if choice == "1":
-            # 1. 顯示場次列表，不太懂啊啊啊啊啊 
             # purchase_flow() 內部會列印場次
             list_schedules = Movie_time_list # 雖然 movies 在全域，但這裡用 list_schedules 接收回傳確保可用性
             print("電影場次公告：")
             for movie in list_schedules : #設變數movie為卡片（Movie_time_list裡，有幾個就執行幾次迴圈）
-                print(f"編號: {movie['id']}, 電影: {movie['movie']}, 時間: {movie['time']}, 價格: {movie['price']}, 限制年齡: {movie['age']}, 限制級: {movie['rating']}, 入座方式: {movie['seating_type']}")
+                print(f"編號: {movie['id']}, 電影: {movie['movie']}, 時間: {movie['time']}, 價格: {movie['price']}, 限制級: {movie['rating']}, 入座方式: {movie['seating_type']}")
     
             # 2. 接收電影 ID #try...except ValueError： 這是一個錯誤處理機制。如果使用者不小心輸入了非數字的內容（例如 "ABC"），程式就不會崩潰，而是會執行 except 區塊，列印錯誤訊息並用 continue 回到 main() 迴圈的開頭（重新顯示選單）。
             try: 
@@ -294,6 +447,8 @@ def main():
         elif choice == "2":
             all_change()
         elif choice == "3":
+            supper_user()
+        elif choice == "4":
             print("再見！")
             break
         else:
